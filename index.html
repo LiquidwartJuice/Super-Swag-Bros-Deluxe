@@ -90,6 +90,7 @@ input[type=number],input[type=text]{width:64px}
 .pad small{color:var(--mute);font-weight:400}
 .pad.on{background:var(--tc);color:#fff}.pad.on small{color:#fff}
 #gate{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+#roomcode{width:100%;box-sizing:border-box;text-align:center;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:inherit}
 #gate>div{background:var(--panel);padding:26px;border-radius:16px;max-width:340px;text-align:center}
 #gate button{background:var(--acc);color:#fff;border:0;border-radius:999px;padding:12px 26px;font-size:16px;cursor:pointer;margin-top:10px}
 [hidden]{display:none!important}
@@ -262,7 +263,7 @@ claude-header{position:relative;padding-right:142px!important}
 <g class="r r2"><path d="M-150 820 C 300 650 620 920 980 710 S 1380 500 1750 640" fill="none" stroke="url(#rg2)" stroke-width="34" filter="url(#bl2)"/></g>
 <g class="r r3"><path d="M-150 460 C 260 300 520 540 920 390 S 1330 110 1750 270" fill="none" stroke="url(#rg1)" stroke-width="44" filter="url(#bl2)"/></g>
 </svg>
-<div id="gate"><div><div class="ttl"><i class="beam" aria-hidden="true"></i><h2 class="wm" style="margin-top:0">Super Swag Bros Deluxe</h2></div><p class="mute">Open this page with friends, pick a track and play together. Tap to turn the sound on.</p><button id="go">Start jamming</button></div></div>
+<div id="gate"><div><div class="ttl"><i class="beam" aria-hidden="true"></i><h2 class="wm" style="margin-top:0">Super Swag Bros Deluxe</h2></div><p class="mute">Jam live with friends. Enter the same room code, then start.</p><label class="mute" for="roomcode" style="display:block;margin:14px 0 4px">Room code</label><input id="roomcode" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="pick a room code"><p class="mute" style="font-size:12px;margin:6px 0 0">Everyone who types the same code edits the same song.</p><button id="go">Start jamming</button></div></div>
 <main>
 <claude-header>
   <div class="ttl"><i class="beam" aria-hidden="true"></i><h1 class="wm">Super Swag Bros Deluxe</h1></div>
@@ -273,6 +274,7 @@ claude-header{position:relative;padding-right:142px!important}
   <button class="sm" id="autobtn" aria-expanded="false" style="margin-left:auto" title="Draw how volume, filter and EQ change over the song, per sound">〰 Automation</button>
   <button class="sm" id="metrobtn" aria-pressed="false" title="Metronome click while the song plays">⏱ Metronome</button>
   <button class="sm" id="midibtn" title="Connect a MIDI keyboard or pad controller">🎹 Connect MIDI</button>
+  <button class="sm" id="invite" title="Copy a link that opens this room">🔗 Invite link</button>
   <span class="mute" id="status">Connecting…</span>
 </claude-header>
 <div id="autop" hidden><div class="ahd"><strong>Automation</strong><span class="mute">Click a lane to add a point, drag to move it, double-click or right-click a point to remove it. Plays back on your device.</span><button class="sm" id="autox" aria-label="Close automation">✕</button></div><div id="autolist"></div></div>
@@ -294,7 +296,7 @@ claude-header{position:relative;padding-right:142px!important}
     <strong>In the room</strong>
     <input type="text" id="nick" maxlength="16" placeholder="Your name" style="width:100%">
     <div id="peers"></div>
-    <div class="mute" id="solo">Share the link with friends. Anyone with access who opens it joins live.</div>
+    <div class="mute" id="solo">Press Invite link and send it to a friend. Anyone with the same room code joins live.</div>
   </aside>
   <section id="detail">
     <div class="dbar">
@@ -324,6 +326,163 @@ claude-header{position:relative;padding-right:142px!important}
   </section>
 </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Super Swag Bros Deluxe: Supabase backend for the standalone site.
+   Provides the same tiny db/room interface the app already uses inside Claude. */
+(function(){
+'use strict';
+if(window.claude)return;
+var SB_URL='https://ahbshzbrtavchsvucbjo.supabase.co';
+var SB_KEY='sb_publishable_m-57ffSa_PuiSweJ-AzWgQ_dDkXCko9';
+var me=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+function clean(s){return String(s||'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function noop(){}
+var hashRoom='';try{hashRoom=clean(decodeURIComponent((location.hash||'').replace(/^#\/?(room=)?/,'')))}catch(e){}
+var room=hashRoom||clean(ls('ssb-room'))||('jam-'+Math.random().toString(36).slice(2,7));
+var $=function(id){return document.getElementById(id)};
+var resolveReady,ready=new Promise(function(r){resolveReady=r}),started=false;
+
+/* ---- room code: gate input + invite button ---- */
+var inp=$('roomcode');if(inp){inp.value=room;inp.addEventListener('keydown',function(e){if(e.key==='Enter'){var g=$('go');if(g)g.click()}})}
+function inviteLabel(){var b=$('invite');if(b)b.textContent='🔗 Room: '+room}
+function begin(){
+ if(started)return;started=true;
+ var v=clean(inp&&inp.value);if(v)room=v;
+ ls('ssb-room',room);
+ try{history.replaceState(null,'','#'+room)}catch(e){location.hash=room}
+ inviteLabel();resolveReady();
+}
+if($('go'))$('go').addEventListener('click',begin,true);
+if($('invite'))$('invite').onclick=function(){
+ var link=location.origin+location.pathname+'#'+room,b=$('invite');
+ function done(){var t=b.textContent;b.textContent='Link copied';setTimeout(inviteLabel,1500)}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done,function(){window.prompt('Copy this link:',link)});
+ else window.prompt('Copy this link:',link);
+};
+inviteLabel();
+
+/* ---- client + state ---- */
+var sb=null,chan=null,cache={},loaded=false,loadP=null,listeners=[],lastLocal={};
+var conn=false,subscribed=false,connCbs=[],noteCbs=[],peerCbs=[],myPres=null;
+function client(){if(!sb)sb=window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});return sb}
+function clone(v){return v==null?v:JSON.parse(JSON.stringify(v))}
+function strip(v){v=clone(v);if(v&&typeof v==='object')delete v._by;return v}
+function check(r){if(r&&r.error)throw r.error;return r}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+
+function docSnap(key){var has=Object.prototype.hasOwnProperty.call(cache,key);
+ return{id:key.slice(key.lastIndexOf('/')+1),exists:has,data:function(){return has?clone(cache[key]):undefined},metadata:{fromCache:false,hasPendingWrites:false}}}
+function colSnap(prefix){var p=prefix+'/',docs=Object.keys(cache).filter(function(k){return k.indexOf(p)===0}).map(function(k){var v=cache[k];return{id:k.slice(p.length),exists:true,data:function(){return clone(v)}}});
+ return{docs:docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false}}}
+function callL(l){try{l.cb(l.key?docSnap(l.key):colSnap(l.prefix))}catch(e){console.error(e)}}
+var pend={},pendT=0;
+function fire(key){pend[key]=1;if(!pendT)pendT=setTimeout(flush,0)}
+function flush(){var keys=Object.keys(pend);pend={};pendT=0;
+ listeners.slice().forEach(function(l){if(!l.on)return;
+  if(l.key?pend0(keys,l.key):keys.some(function(k){return k.indexOf(l.prefix+'/')===0}))callL(l)})}
+function pend0(keys,k){return keys.indexOf(k)>=0}
+function listen(l){l.on=true;listeners.push(l);if(loaded)setTimeout(function(){if(l.on)callL(l)},0);
+ return function(){l.on=false;var i=listeners.indexOf(l);if(i>=0)listeners.splice(i,1)}}
+
+function loadAll(initial){
+ return Promise.resolve(client().from('kv').select('key,value').eq('room',room).limit(5000)).then(function(r){
+  check(r);var seen={},now=Date.now(),changed=[];
+  (r.data||[]).forEach(function(row){seen[row.key]=1;if(!initial&&now-(lastLocal[row.key]||0)<4000)return;
+   var v=strip(row.value);if(!same(cache[row.key],v)||!(row.key in cache)){cache[row.key]=v;changed.push(row.key)}});
+  Object.keys(cache).forEach(function(k){if(!seen[k]&&(initial||now-(lastLocal[k]||0)>=4000)){delete cache[k];changed.push(k)}});
+  return changed});
+}
+function initialLoad(){
+ if(!loadP)loadP=loadAll(true).then(function(){loaded=true;listeners.slice().forEach(function(l){if(l.on)callL(l)})});
+ return loadP;
+}
+function put(key,val){
+ cache[key]=clone(val);lastLocal[key]=Date.now();fire(key);
+ var row=clone(val)||{};row._by=me;
+ return Promise.resolve(client().from('kv').upsert({room:room,key:key,value:row,updated_at:new Date().toISOString()},{onConflict:'room,key'})).then(check);
+}
+function del(key){
+ delete cache[key];lastLocal[key]=Date.now();fire(key);
+ return Promise.resolve(client().from('kv').delete().eq('room',room).eq('key',key)).then(check);
+}
+function onChange(p){
+ var n=p&&p.new;if(!n||n.room!==room)return;
+ if(n.value&&n.value._by===me)return;
+ cache[n.key]=strip(n.value);fire(n.key);
+}
+function onDelete(p){
+ var o=p&&p.old;if(!o||(o.room&&o.room!==room)||!(o.key in cache))return;
+ delete cache[o.key];fire(o.key);
+}
+function setConn(v){if(conn===v)return;conn=v;connCbs.slice().forEach(function(f){try{f(v)}catch(e){}})}
+function connect(){
+ if(chan)return;
+ chan=client().channel('ssb-'+room,{config:{broadcast:{self:false},presence:{key:me}}});
+ chan.on('postgres_changes',{event:'*',schema:'public',table:'kv',filter:'room=eq.'+room},onChange)
+  .on('postgres_changes',{event:'DELETE',schema:'public',table:'kv'},onDelete)
+  .on('broadcast',{event:'note'},function(m){var p=(m&&m.payload)||{};
+    noteCbs.slice().forEach(function(f){try{f({data:p.d,peer:p.p||'?',sameTab:p.p===me})}catch(e){}})})
+  .on('presence',{event:'sync'},function(){peerCbs.slice().forEach(function(f){try{f()}catch(e){}})})
+  .subscribe(function(st){
+   if(st==='SUBSCRIBED'){
+    subscribed=true;setConn(true);
+    Promise.resolve(chan.track(myPres||{})).catch(noop);
+    if(loaded)loadAll(false).then(function(ch){ch.forEach(fire)}).catch(noop);
+   }else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){subscribed=false;setConn(false)}
+  });
+}
+
+var roomApi={
+ emit:function(type,data){if(!chan)return Promise.reject(new Error('not connected'));return Promise.resolve(chan.send({type:'broadcast',event:type,payload:{d:data,p:me}}))},
+ on:function(type,cb){if(type==='note')noteCbs.push(cb)},
+ onConnection:function(cb){connCbs.push(cb);setTimeout(function(){cb(conn)},0)},
+ onPeers:function(cb){peerCbs.push(cb)},
+ presence:function(o){myPres=o;if(subscribed&&chan)return Promise.resolve(chan.track(o));return Promise.resolve()},
+ peers:function(){
+  var st=chan?chan.presenceState():{},out=[],hasMe=false;
+  Object.keys(st).forEach(function(k){var arr=st[k]||[],m=arr[arr.length-1]||{},pr={};
+   Object.keys(m).forEach(function(x){if(x!=='presence_ref')pr[x]=m[x]});
+   var isMe=k===me;if(isMe)hasMe=true;out.push({peer:k,presence:pr,isMe:isMe,sameTab:isMe})});
+  if(!hasMe)out.unshift({peer:me,presence:myPres||{},isMe:true,sameTab:true});
+  return out}
+};
+var dbApi={
+ doc:function(path){return{
+  set:function(v){return put(path,v)},
+  delete:function(){return del(path)},
+  onSnapshot:function(cb,err){return listen({key:path,cb:cb})}}},
+ collection:function(name){return{onSnapshot:function(cb,err){return listen({prefix:name,cb:cb})}}}
+};
+
+/* ---- shared audio loops (Supabase storage) ---- */
+window.ssbCloud={
+ max:20*1024*1024,
+ put:function(file){
+  var ext=((file.name||'').split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||'bin';
+  var name=Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'.'+ext;
+  return Promise.resolve(client().storage.from('loops').upload(room+'/'+name,file,{contentType:file.type||'audio/mpeg',upsert:false}))
+   .then(function(r){check(r);return 'cloud:'+room+'.'+name});
+ },
+ get:function(id){
+  var s=id.slice(6),i=s.indexOf('.'),rm=s.slice(0,i),nm=s.slice(i+1);
+  return fetch(SB_URL+'/storage/v1/object/public/loops/'+encodeURIComponent(rm)+'/'+encodeURIComponent(nm)).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer()});
+ }
+};
+
+window.claude={use:function(name){
+ if(name==='downloads')return Promise.resolve(null);
+ if(name==='user')return Promise.resolve({can:function(){return true}});
+ if(!window.supabase||!window.supabase.createClient){var s=$('status');if(s&&name==='db')s.textContent='Could not load the live-room library (check your connection)';return Promise.resolve(null)}
+ if(name==='room')return ready.then(function(){connect();return roomApi});
+ if(name==='db')return ready.then(function(){connect();return initialLoad().then(function(){return dbApi},function(e){
+   console.error('Supabase load failed',e);var s=$('status');if(s)s.textContent='Song server error: '+((e&&e.message)||'check the Supabase setup');return null})});
+ return Promise.resolve(null);
+}};
+})();
+
+</script>
 <script>
 (function(){
 var $=function(id){return document.getElementById(id)};
@@ -849,7 +1008,10 @@ function revBuf(c){
 }
 function b64ToBuf(t){var bin=atob(t.replace(/\s/g,'')),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
 function bufToB64(ab){var u=new Uint8Array(ab),s2='',C=0x8000;for(var i=0;i<u.length;i+=C)s2+=String.fromCharCode.apply(null,u.subarray(i,i+C));return btoa(s2)}
-function loadClip(id){if(id&&!clipCache[id])clipFail[id]=1}
+function loadClip(id){if(!id||clipCache[id])return;
+ if(window.ssbCloud&&id.indexOf('cloud:')===0){if(clipLoading[id]||clipFail[id])return;clipLoading[id]=1;
+  ssbCloud.get(id).then(function(ab){return decodeBuf(ab)}).then(function(buf){addClip(id,buf);delete clipFail[id];delete clipLoading[id];afterClip()}).catch(function(){clipFail[id]=1;delete clipLoading[id];afterClip()});return}
+ clipFail[id]=1}
 function loadAllClips(){tracks.forEach(function(t){if(t.type==='audio'&&t.patch.id)loadClip(t.patch.id)})}
 function afterClip(){tracks.forEach(function(t){if(t.type==='audio')drawLane(t.id)});if(ty(inst)==='audio')buildAudio()}
 function aInfo(t){
@@ -878,7 +1040,7 @@ function startAudio(t,offSteps){
 function drawAudioLane(t,x,W){
  var at=aTrig(t),P=t.patch;
  if(!at){x.globalAlpha=.9;x.font='11px system-ui,sans-serif';
-  x.fillText(P.id?(clipFail[P.id]?'Audio lives on the importer\'s device':'Loading audio…'):'Empty: open this track to import audio',8,LH/2+4);x.globalAlpha=1;return}
+  x.fillText(P.id?(clipFail[P.id]&&P.id.indexOf('cloud:')!==0?'Audio lives on the importer\'s device':clipFail[P.id]?'Could not load audio':'Loading audio…'):'Empty: open this track to import audio',8,LH/2+4);x.globalAlpha=1;return}
  var c=at.I.c,pk=c.pk,n=pk.length,u=ARRW/16,du=c.buf.duration,fullW=at.loop*u;
  var a=Math.floor(at.I.ts/du*n),b=Math.max(a+1,Math.ceil(at.I.te/du*n));
  at.list.forEach(function(p){
@@ -936,10 +1098,11 @@ function chkRow(host,label,k,P,id){
 function buildAudio(){
  var t=T(inst);if(!t||t.type!=='audio')return;
  var P=t.patch,host=$('actl');host.innerHTML='';
- $('astat').textContent=P.id?((P.nm||'audio')+(P.du?' · '+P.du.toFixed(1)+' s':'')+(clipCache[P.id]?' · only you can hear this clip':'')+(aNote?' · '+aNote:'')):(aNote||'No file yet');
+ $('astat').textContent=P.id?((P.nm||'audio')+(P.du?' · '+P.du.toFixed(1)+' s':'')+(clipCache[P.id]?(P.id.indexOf('cloud:')===0?' · shared with everyone in the room':' · only you can hear this clip'):'')+(aNote&&aNote!=='shared with the room'?' · '+aNote:'')):(aNote||'No file yet');
  $('aprev').disabled=!P.id||!clipCache[P.id];
- var missing=!!(P.id&&!clipCache[P.id]);$('aown').hidden=!missing;
- if(missing)$('astat').textContent=(P.nm||'An audio loop')+' was imported on another device, so its sound can\'t be shared. Ask them to send you the file, then press "Load my copy" to hear and see it here.'+(aNote?' · '+aNote:'');
+ var missing=!!(P.id&&!clipCache[P.id]),cloudId=!!(P.id&&P.id.indexOf('cloud:')===0);$('aown').hidden=!(missing&&!cloudId);
+ if(missing&&cloudId)$('astat').textContent=clipFail[P.id]?'Could not load the shared loop '+(P.nm||'')+'. Check your connection and reload.':'Loading the shared loop…';
+ else if(missing)$('astat').textContent=(P.nm||'An audio loop')+' was imported on another device, so its sound can\'t be shared. Ask them to send you the file, then press "Load my copy" to hear and see it here.'+(aNote?' · '+aNote:'');
  if(P.id){
   chkRow(host,'Fit to project tempo','sy',P,t.id);
   if(P.sy)sliderRow(host,ASPEC.bt,P,t.id);else sliderRow(host,ASPEC.pt,P,t.id);
@@ -970,7 +1133,10 @@ function importAudio(file){
    P.bt=Math.max(1,Math.min(64,Math.round(du*meta.bpm/60)));P.sy=1;P.rv=0;P.pt=0;P.sb=1;P.lp=1;
    aNote=note;editAt[tid]=Date.now();saveTrack(tid);drawLane(tid);if(inst===tid)buildAudio();
   }
-  apply('local:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),'only on your device');
+  var lid='local:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(window.ssbCloud&&file.size<=ssbCloud.max){aNote='Uploading so your friend can hear it…';buildAudio();
+   ssbCloud.put(file).then(function(cid){apply(cid,'shared with the room')},function(){apply(lid,'upload failed, so only on your device')});
+  }else apply(lid,window.ssbCloud?'too large to share (20 MB max), so only on your device':'only on your device');
  }).catch(function(){aNote='could not read that file, try an MP3, WAV or M4A';buildAudio()});
 }
 $('aimp').onclick=function(){start();$('afile').click()};
@@ -1772,8 +1938,8 @@ function renderPeers(){
   }
   box.appendChild(r)});
  var so=$('solo');
- if(!room)so.textContent=($('status').textContent||'').indexOf('Solo')===0?'Live room is not connected, so you cannot see anyone else and they cannot see you. People need to be signed in with edit (Contributor) access via Share.':'Connecting…';
- else if(ps.length<2)so.textContent='Just you so far. Share the link, and when your friend opens it they appear here with the sound they are on.';
+ if(!room)so.textContent=($('status').textContent||'').indexOf('Solo')===0?'Live room is not connected, so you cannot see anyone else and they cannot see you. Check your internet connection and reload.':'Connecting…';
+ else if(ps.length<2)so.textContent='Just you so far. Press Invite link, send it to your friend, and when they open it they appear here with the sound they are on.';
  so.style.display=(!room||ps.length<2)?'block':'none';
 }
 
@@ -2008,7 +2174,7 @@ if(window.claude){claude.use('room').then(function(r){
 }).catch(function(){$('status').textContent='Solo mode (live room unavailable)'})}
 else{$('status').textContent='Solo mode';renderPeers()}
 if(window.claude){claude.use('db').then(function(d){
- if(!d){hint('Song editing works here, but sharing it needs a signed-in view.');return}
+ if(!d){hint('Could not reach the song server. Check your internet connection.');return}
  db=d;
  claude.use('user').then(function(u){return u&&u.can('data.write')}).then(function(ok){if(ok===false)showNotice()}).catch(function(){});
  tracks.forEach(function(t){subCells(t.id)});
