@@ -683,7 +683,7 @@ var BLACK={w:1,e:3,t:6,y:8,u:10,o:13,p:15};
 var PADS=['Kick','Snare','Hat','Clap','Open Hat','Tom Hi','Tom Lo','Rim','Kick 2','Snare 2','Crash','Ride','Cowbell','Shaker','Tom Mid','Snap'],PADKEYS=['a','s','d','f','g','h','j','k','q','w','e','r','t','y','u','i'];
 var SCALE=[16,14,12,9,7,4,2,0],NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 var meta={bpm:100,playing:false,t0:0,bars:4,from:0,sn:4,sd:4};
-var SPB=16,BU=4,RUH=46;
+var SPB=16,BU=4,RUH=46,MAXB=256;
 var H=34,SW=20,BAR=320,ARRW=120,LH=64,lanesCv={},azoom=1,vz=1,sel={},mq=null;
 
 /* ---------- audio ---------- */
@@ -1119,7 +1119,7 @@ function posUI(p){
 function setSig(n,d){
  var s=parseSig(n+'/'+d);n=s[0];d=s[1];if(n===meta.sn&&d===meta.sd){sigUI();return}
  var tot=meta.bars*SPB;meta.sn=n;meta.sd=d;sigVars();
- var nb=Math.max(1,Math.min(32,Math.ceil(tot/SPB-1e-9)));
+ var nb=Math.max(1,Math.min(MAXB,Math.ceil(tot/SPB-1e-9)));
  meta.bars=nb;meta.from=Math.min(meta.from,meta.bars*SPB-.1);
  stopAllAudio();if(meta.playing)meta.t0=Date.now()-meta.from*stepMs();last=-1;
  sigUI();lenUI();buildArr();buildRoll(false);subCss();saveMeta();
@@ -1142,7 +1142,7 @@ function markPh(p,follow){
 }
 function syncTransport(){stopAllAudio();autoReset();$('tp').textContent=meta.playing?'■ Stop':'▶ Play';last=-1;if(!meta.playing)markPh(meta.from,false)}
 function lenUI(){sigUI();autoRedraw();loopClamp();$('bars').textContent=meta.bars;var s=Math.round(meta.bars*SPB/4*60/meta.bpm);$('dur').textContent=Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
-function setBars(b){meta.bars=Math.max(1,Math.min(32,b));meta.from=Math.min(meta.from,meta.bars*SPB-.1);lenUI();buildArr();buildRoll();last=-1;saveMeta()}
+function setBars(b){meta.bars=Math.max(1,Math.min(MAXB,b));meta.from=Math.min(meta.from,meta.bars*SPB-.1);lenUI();buildArr();buildRoll();last=-1;saveMeta()}
 function seek(p,hold){stopAllAudio();meta.from=Math.max(0,Math.min(meta.bars*SPB-.1,p));if(meta.playing)meta.t0=Date.now()-meta.from*stepMs();last=-1;markPh(meta.from,false);if(!hold)saveMeta()}
 $('tp').onclick=function(){
  start();
@@ -1150,7 +1150,7 @@ $('tp').onclick=function(){
  else{meta.playing=true;meta.t0=Date.now()-meta.from*stepMs()}
  syncTransport();saveMeta();
 };
-$('bm').onclick=function(){setBars(meta.bars-1)};$('bp').onclick=function(){setBars(meta.bars+1)};
+$('bm').onclick=function(e){setBars(meta.bars-(e&&e.shiftKey?8:1))};$('bp').onclick=function(e){setBars(meta.bars+(e&&e.shiftKey?8:1))};$('bm').title='Shorter. Shift+click removes 8 bars.';$('bp').title='Longer, up to '+MAXB+' bars. Shift+click adds 8 bars.';
 $('bpm').addEventListener('change',function(e){
  var v=Math.max(60,Math.min(200,+e.target.value||100)),pos=(Date.now()-meta.t0)/stepMs();
  meta.bpm=v;e.target.value=v;if(meta.playing)meta.t0=Date.now()-pos*stepMs();last=-1;lenUI();saveMeta();
@@ -2661,7 +2661,7 @@ function cleanSong(raw){
  if(!list.length)return null;
  var m=normMix(raw.mix),nm={vol:{},mute:{},m:m.m};
  Object.keys(map).forEach(function(old){['vol','mute'].forEach(function(g){if(m[g]&&m[g][old]!==undefined)nm[g][map[old]]=m[g][old]})});
- var lp=raw.loop||{},bars=Math.max(1,Math.min(32,+raw.bars||4)),sg3=parseSig(raw.sig),spb=Math.max(1,Math.round(sg3[0]*16/sg3[1]));
+ var lp=raw.loop||{},bars=Math.max(1,Math.min(MAXB,+raw.bars||4)),sg3=parseSig(raw.sig),spb=Math.max(1,Math.round(sg3[0]*16/sg3[1]));
  return{bpm:Math.max(60,Math.min(200,+raw.bpm||100)),bars:bars,sn:sg3[0],sd:sg3[1],tracks:list,mix:nm,loop:{def:!!lp.def&&isFinite(lp.a)&&isFinite(lp.b)&&lp.b>lp.a,on:!!lp.on,a:Math.max(0,+lp.a||0),b:Math.min(bars*spb,+lp.b||spb)}};
 }
 function applySong(song){
@@ -2751,7 +2751,7 @@ if(window.claude){claude.use('db').then(function(d){
   }
  },function(){});
  db.doc('grid/meta').onSnapshot(function(s){if(s.exists){var m=s.data();
-  var nb=Math.max(60,Math.min(200,+m.bpm||100)),nbars=Math.max(1,Math.min(32,+m.bars||4)),ns=parseSig(m.sig);
+  var nb=Math.max(60,Math.min(200,+m.bpm||100)),nbars=Math.max(1,Math.min(MAXB,+m.bars||4)),ns=parseSig(m.sig);
   savedSig=nb+'|'+nbars+'|'+ns[0]+'/'+ns[1];
   if(nb===meta.bpm&&nbars===meta.bars&&ns[0]===meta.sn&&ns[1]===meta.sd)return;
   if(ns[0]!==meta.sn||ns[1]!==meta.sd){meta.sn=ns[0];meta.sd=ns[1];sigVars();stopAllAudio();last=-1}
@@ -2943,7 +2943,7 @@ function tsParseText(txt){
    off+=Math.max(SPB,Math.ceil(width/tsCps/SPB)*SPB);
   }
  }
- var maxSteps=32*SPB,list=[],byS={};
+ var maxSteps=MAXB*SPB,list=[],byS={};
  found.sort(function(a,b){return a.p-b.p});
  found.forEach(function(f){(byS[f.s]=byS[f.s]||[]).push(f)});
  found.forEach(function(f){
@@ -3186,9 +3186,9 @@ function tsMake(){
  r1.appendChild(tsBtn('Show this track as text','Write the notes below in text tab form',function(){tsUI.ta.value=tsToText();tsMsg('')}));
  r1.appendChild(tsBtn('Replace the notes with this text','Turns the text below into notes on this sound. Use Undo text if it is not what you wanted.',function(){
   var r=tsParseText(tsUI.ta.value);if(r.err){tsMsg(r.err);return}
-  var need=Math.min(32,Math.max(1,Math.ceil(r.steps/SPB)));if(need>meta.bars)setBars(need);
+  var need=Math.min(MAXB,Math.max(1,Math.ceil(r.steps/SPB)));if(need>meta.bars)setBars(need);
   tsUndo[inst]=cl(inst).slice();cells[inst]=r.arr;sel[inst]=null;redrawTrack(inst);
-  tsMsg('Placed '+r.count+' note'+(r.count===1?'':'s')+'.'+(r.skipped?' '+r.skipped+' did not fit this sound\'s range or the 32-bar limit and were left out.':''))}));
+  tsMsg('Placed '+r.count+' note'+(r.count===1?'':'s')+'.'+(r.skipped?' '+r.skipped+' did not fit this sound\'s range or the '+MAXB+'-bar limit and were left out.':''))}));
  tsUI.undo=tsBtn('↶ Undo text','Put back the notes from before the last replace',function(){var u=tsUndo[inst];if(!u)return;tsUndo[inst]=null;cells[inst]=u;sel[inst]=null;redrawTrack(inst);tsMsg('Put the earlier notes back.')});
  r1.appendChild(tsUI.undo);
  r1.appendChild(tsBtn('Copy','Copy the text',function(){try{navigator.clipboard.writeText(tsUI.ta.value);tsMsg('Copied.')}catch(e){tsUI.ta.select();tsMsg('Press Ctrl + C to copy.')}}));
