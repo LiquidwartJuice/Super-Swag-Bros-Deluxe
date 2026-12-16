@@ -259,6 +259,33 @@ claude-header{position:relative;padding-right:142px!important}
 #loopbar .lh::after{content:"";position:absolute;top:8px;bottom:8px;left:3px;width:2px;border-radius:1px;background:rgba(255,255,255,.7)}
 #loopshade{position:absolute;top:46px;bottom:0;z-index:1;pointer-events:none;background:color-mix(in srgb,var(--glow) 11%,transparent);border-left:1px solid color-mix(in srgb,var(--glow) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--glow) 70%,transparent)}
 #loopshade[hidden],#loopbar[hidden]{display:none}
+
+/* polish */
+main{max-width:1480px;padding:8px 16px 32px;gap:10px}
+claude-header{position:sticky;top:6px;z-index:40;padding:8px 14px!important;gap:6px 8px!important}
+h1.wm{font-size:24px!important;margin-right:8px!important}
+.beam{height:38px;margin-top:-19px}
+#tp{padding:7px 20px;font-size:14px;letter-spacing:.01em}
+.sm{transition:transform .08s,box-shadow .12s,filter .12s}
+.sm:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.sm:active{transform:translateY(0);filter:brightness(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+#hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;margin-bottom:6px!important;font-size:12.5px}
+#hint:hover,#hint:focus{white-space:normal}
+.box{border-radius:12px}
+#heads .rulerspace,#ruler{border-bottom:1px solid var(--line)}
+.lane{transition:background-color .12s}
+.lane:hover{background-color:color-mix(in srgb,var(--glow) 5%,transparent)}
+#status{font-size:12px}
+claude-header{padding-right:14px!important}
+#autobtn{position:static!important;margin-left:auto}
+#top{min-height:0}
+h1.wm{font-size:21px!important;margin-right:4px!important}
+claude-header .sm{padding:5px 9px}
+#bpm{width:58px}
+#sign{width:50px}
+@media (max-width:760px){main{padding:6px 8px 24px}claude-header{position:static}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
