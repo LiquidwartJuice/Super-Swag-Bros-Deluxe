@@ -648,7 +648,11 @@ var PRESETS={
 var MSPEC=[{k:'det',l:'Thickness',min:0,max:40,step:1,u:' ct'},{k:'s',l:'Sub',min:0,max:1,step:.01},
  {k:'a',l:'Attack',min:.003,max:1.2,step:.001,u:' s'},{k:'l',l:'Length',min:.1,max:3,step:.05,u:' s'},
  {k:'c',l:'Cutoff',min:200,max:12000,log:1,u:' Hz'},{k:'q',l:'Resonance',min:.3,max:14,step:.1},
- {k:'e',l:'Filter sweep',min:0,max:4,step:.1},{k:'o',l:'Octave',min:-2,max:2,step:1}];
+ {k:'e',l:'Filter sweep',min:0,max:4,step:.1},{k:'o',l:'Octave',min:-2,max:2,step:1},
+ {k:'g',l:'Volume',min:.02,max:.6,step:.01},{k:'m2',l:'Level',min:0,max:1,step:.01},{k:'s2',l:'Pitch',min:-24,max:24,step:1,u:' st'},{k:'d2',l:'Detune',min:-30,max:30,step:1,u:' ct'},
+ {k:'uv',l:'Voices',min:0,max:7,step:1},{k:'sp',l:'Stereo width',min:0,max:1,step:.01},{k:'nz',l:'Noise',min:0,max:.3,step:.01},{k:'ft',min:0,max:2},
+ {k:'fd',l:'Sweep time',min:0,max:2,step:.01,u:' s'},{k:'fk',l:'Follows pitch',min:0,max:1,step:.01},{k:'ad',l:'Decay',min:0,max:3,step:.01,u:' s'},{k:'su',l:'Sustain',min:0,max:1,step:.01},
+ {k:'rl',l:'Release',min:0,max:4,step:.01,u:' s'},{k:'lr',l:'LFO rate',min:.1,max:12,step:.1,u:' Hz'},{k:'ld',l:'LFO depth',min:0,max:1,step:.01},{k:'lt',min:0,max:2},{k:'dr',l:'Drive',min:0,max:1,step:.01}];
 var DSPEC=[{k:'pt',l:'Pitch',min:-12,max:12,step:1,u:' st'},{k:'dc',l:'Decay',min:.4,max:2.2,step:.05,u:'x'},{k:'tn',l:'Tone',min:0,max:1,step:.01}];
 var EQSPEC=[{k:'eql',l:'Low',min:-12,max:12,step:1,u:' dB'},{k:'eqm',l:'Mid',min:-12,max:12,step:1,u:' dB'},{k:'eqh',l:'High',min:-12,max:12,step:1,u:' dB'},{k:'pan',min:-1,max:1},{k:'cmp',min:0,max:1},{k:'sr',min:0,max:1},{k:'sd',min:0,max:1},{k:'sc',min:0,max:1},{k:'gl',min:0,max:1}];
 var WD={wt:0,mo:.3,uv:1,ud:12,sp:.6,sub:0,nz:0,o:0,fc:12000,fq:.7,ft:0,fe:0,a:.005,d:.4,s:.8,r:.25,g:.28,lr:2,ld:0,lt:1};
@@ -666,7 +670,7 @@ PRESETS.wave=[
  ['Grit Lead',W({wt:4,mo:.5,uv:3,ud:20,a:.005,d:.3,s:.7,r:.25,fc:6000,fq:2,fe:.4,g:.2})]
 ];
 var WSPEC=[{k:'wt',min:0,max:5,int:1},{k:'mo',min:0,max:1},{k:'uv',min:1,max:7,int:1},{k:'ud',min:0,max:60},{k:'sp',min:0,max:1},{k:'sub',min:0,max:1},{k:'nz',min:0,max:.5},{k:'o',min:-2,max:2,int:1},{k:'fc',min:40,max:18000},{k:'fq',min:.1,max:16},{k:'ft',min:0,max:2,int:1},{k:'fe',min:0,max:1},{k:'a',min:.003,max:3},{k:'d',min:.01,max:3},{k:'s',min:0,max:1},{k:'r',min:.02,max:4},{k:'g',min:.02,max:.6},{k:'lr',min:.1,max:20},{k:'ld',min:0,max:1},{k:'lt',min:0,max:3,int:1}];
-function mkPatch(type,i){var p=PRESETS[type][i||0],o={pn:p[0]};Object.keys(p[1]).forEach(function(k){o[k]=p[1][k]});o.eql=0;o.eqm=0;o.eqh=0;o.pan=0;o.cmp=0;o.sr=0;o.sd=0;o.sc=0;o.gl=0;return o}
+function mkPatch(type,i){var p=PRESETS[type][i||0],o={pn:p[0]};Object.keys(p[1]).forEach(function(k){o[k]=p[1][k]});o.eql=0;o.eqm=0;o.eqh=0;o.pan=0;o.cmp=0;o.sr=0;o.sd=0;o.sc=0;o.gl=0;if(type!=='drums'&&type!=='audio'&&type!=='wave'){var sd0={w2:'off',m2:.5,s2:0,d2:6,uv:0,sp:.5,nz:0,ft:0,fd:0,fk:0,ad:0,su:.8,rl:0,lr:5,ld:0,lt:0,dr:0};Object.keys(sd0).forEach(function(k){if(o[k]==null)o[k]=sd0[k]})}return o}
 function cleanPatch(raw,type){
  var o=mkPatch(type,0),dr=type==='drums';
  o.fx=cleanFx(raw&&raw.fx);
@@ -698,7 +702,7 @@ function cleanPatch(raw,type){
     var r=[0,1,2].map(function(i){var v=q[i];return typeof v==='number'&&isFinite(v)?Math.max(-12,Math.min(12,Math.round(v*2)/2)):0});
     var vv=typeof q[3]==='number'&&isFinite(q[3])?Math.max(0,Math.min(1.5,Math.round(q[3]*100)/100)):1;r.push(vv);if(r[0]||r[1]||r[2]||vv!==1)pe[n]=r});
     if(Object.keys(pe).length)o.pe=pe}}
-  else{if(WAVES.indexOf(raw.w)>-1)o.w=raw.w;if(typeof raw.g==='number'&&isFinite(raw.g))o.g=Math.max(.02,Math.min(.6,raw.g))}
+  else{if(WAVES.indexOf(raw.w)>-1)o.w=raw.w;if(raw.w2==='off'||WAVES.indexOf(raw.w2)>-1)o.w2=raw.w2;if(typeof raw.g==='number'&&isFinite(raw.g))o.g=Math.max(.02,Math.min(.6,raw.g))}
   if(typeof raw.pn==='string')o.pn=raw.pn.slice(0,24);
  }
  return o;
@@ -933,19 +937,129 @@ function start(){
  if(ac.state!=='running')ac.resume();
 }
 function hz(m){return 440*Math.pow(2,(m-69)/12)}
+
+/* =====================================================================
+   SYNTH ENGINE V2: two oscillators, unison, filter types, full envelope,
+   LFO, drive. Every new setting defaults to "off", so old sounds are unchanged.
+   ===================================================================== */
+var NZBUF=null,DRCURVE={};
+function nzBuf(){if(NZBUF)return NZBUF;var n=ac.sampleRate,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(var i=0;i<n;i++)d[i]=Math.random()*2-1;return NZBUF=b}
+function driveCurve(k){k=Math.round(k*20)/20;if(DRCURVE[k])return DRCURVE[k];var n=2048,c=new Float32Array(n),a=1+k*14,m=Math.tanh(a);for(var i=0;i<n;i++){var x=i*2/(n-1)-1;c[i]=Math.tanh(a*x)/m}return DRCURVE[k]=c}
 function tone(m,P,hold){
- var t=ac.currentTime,a=Math.max(.003,P.a),hs=hold>0?Math.max(hold,a+.02):0,rel=Math.min(.35,Math.max(.08,P.l*.25)),d=hs?hs+rel:Math.max(P.l,a+.05),f=ac.createBiquadFilter(),g=ac.createGain(),mm=m+12*P.o,stops=[];
- f.type='lowpass';f.Q.value=P.q;
- if(P.e>0){f.frequency.setValueAtTime(Math.min(18000,P.c*(1+P.e*3)),t);f.frequency.exponentialRampToValueAtTime(Math.max(80,P.c),t+Math.min(d*.6,.7))}
- else f.frequency.value=P.c;
+ var t=ac.currentTime,a=Math.max(.003,P.a),adsr=P.ad>0,mm=m+12*P.o,hs,rel,d;
+ if(adsr){hs=hold>0?Math.max(hold,a+.02):Math.max(P.l,a+.05);rel=P.rl>0?P.rl:Math.min(.6,Math.max(.1,P.l*.25));d=hs+rel}
+ else{hs=hold>0?Math.max(hold,a+.02):0;rel=Math.min(.35,Math.max(.08,P.l*.25));d=hs?hs+rel:Math.max(P.l,a+.05)}
+ var f=ac.createBiquadFilter(),g=ac.createGain();
+ f.type=['lowpass','highpass','bandpass'][P.ft|0]||'lowpass';f.Q.value=P.q;
+ var c0=P.c;if(P.fk>0)c0=c0*Math.pow(2,P.fk*(mm-60)/12);c0=Math.max(40,Math.min(18000,c0));
+ if(P.e>0){var ft2=P.fd>0?P.fd:Math.min(d*.6,.7);f.frequency.setValueAtTime(Math.min(18000,c0*(1+P.e*3)),t);f.frequency.exponentialRampToValueAtTime(Math.max(80,c0),t+ft2)}
+ else f.frequency.value=c0;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(P.g,t+a);
- if(hs){g.gain.linearRampToValueAtTime(P.g*.8,t+hs);g.gain.exponentialRampToValueAtTime(.001,t+hs+rel)}
+ if(adsr){
+  var sus=Math.max(.0012,P.g*(P.su==null?.8:P.su)),ad=Math.max(.01,P.ad);
+  if(a+ad<=hs){g.gain.linearRampToValueAtTime(sus,t+a+ad);g.gain.setValueAtTime(sus,t+hs)}
+  else g.gain.linearRampToValueAtTime(P.g+(sus-P.g)*Math.max(0,Math.min(1,(hs-a)/ad)),t+hs);
+  g.gain.exponentialRampToValueAtTime(.001,t+hs+rel);
+ }else if(hs){g.gain.linearRampToValueAtTime(P.g*.8,t+hs);g.gain.exponentialRampToValueAtTime(.001,t+hs+rel)}
  else g.gain.exponentialRampToValueAtTime(.001,t+d);
- function osc(type,freq,det,lvl){var o=ac.createOscillator(),og=ac.createGain();o.type=type;o.frequency.value=freq;glideO(o,freq,t);o.detune.value=det;og.gain.value=lvl;o.connect(og);og.connect(f);o.start(t);o.stop(t+d+.05)}
- if(P.det>0){osc(P.w,hz(mm),-P.det,.5);osc(P.w,hz(mm),P.det,.5)}else osc(P.w,hz(mm),0,1);
- if(P.s>0)osc('sine',hz(mm-12),0,P.s);
- f.connect(g);g.connect(master);
+ var out=f;
+ if(P.dr>0){var ws=ac.createWaveShaper();ws.curve=driveCurve(P.dr);ws.oversample='2x';var dg=ac.createGain();dg.gain.value=1/(1+P.dr*1.2);f.connect(ws);ws.connect(dg);out=dg}
+ var lfo=null,lg=null,lt=P.lt|0;
+ if(P.ld>0){
+  lfo=ac.createOscillator();lfo.frequency.value=P.lr||5;lg=ac.createGain();lfo.connect(lg);
+  if(lt===1){lg.gain.value=c0*P.ld*1.5;lg.connect(f.frequency)}
+  else if(lt===2){var tr=ac.createGain();tr.gain.value=1-P.ld*.5;lg.gain.value=P.ld*.5;lg.connect(tr.gain);out.connect(tr);out=tr}
+  else lg.gain.value=P.ld*60;
+  lfo.start(t);lfo.stop(t+d+.05);
+ }
+ out.connect(g);g.connect(master);
+ function addOsc(type,freq,cents,lvl,pan){
+  var o=ac.createOscillator(),og=ac.createGain();o.type=type;o.frequency.value=freq;glideO(o,freq,t);o.detune.value=cents;og.gain.value=lvl;
+  if(lg&&lt===0)lg.connect(o.detune);
+  o.connect(og);
+  if(pan&&ac.createStereoPanner){var sp2=ac.createStereoPanner();sp2.pan.value=Math.max(-1,Math.min(1,pan));og.connect(sp2);sp2.connect(f)}else og.connect(f);
+  o.start(t);o.stop(t+d+.05);
+ }
+ var uni=P.uv>0,N=uni?Math.min(7,P.uv|0):(P.det>0?2:1),spread=P.det||0,spw=P.sp||0;
+ function voices(type,mmv,lvl,extra,nv){
+  for(var k=0;k<nv;k++){
+   var cents=0,pan=0,lv=lvl;
+   if(nv>1){
+    if(uni){var pos=(k/(nv-1))*2-1;cents=pos*spread;pan=pos*spw;lv=lvl/Math.sqrt(nv)}
+    else{cents=k?P.det:-P.det;lv=lvl*.5}
+   }
+   addOsc(type,hz(mmv),cents+extra,lv,pan);
+  }
+ }
+ voices(P.w,mm,1,0,N);
+ if(P.w2&&P.w2!=='off'&&P.m2>0)voices(P.w2,mm+(P.s2||0),P.m2,P.d2||0,uni?Math.min(N,3):1);
+ if(P.s>0)addOsc('sine',hz(mm-12),0,P.s,0);
+ if(P.nz>0){var ns=ac.createBufferSource();ns.buffer=nzBuf();ns.loop=true;var ng=ac.createGain();ng.gain.value=P.nz*.5;ns.connect(ng);ng.connect(f);ns.start(t);ns.stop(t+d+.05)}
 }
+
+/* ---------- richer sound panel ---------- */
+var SYN_DEF={w2:'off',m2:.5,s2:0,d2:6,uv:0,sp:.5,nz:0,ft:0,fd:0,fk:0,ad:0,su:.8,rl:0,lr:5,ld:0,lt:0,dr:0};
+function synthPanel(g,t,P){
+ var id=t.id;Object.keys(SYN_DEF).forEach(function(k){if(P[k]==null)P[k]=SYN_DEF[k]});
+ function head(txt,tip){var h=document.createElement('div');h.className='eqh';h.textContent=txt;g.appendChild(h);if(tip){var n=document.createElement('div');n.className='mute';n.style.cssText='font-size:12px;margin:0 0 4px';n.textContent=tip;g.appendChild(n)}}
+ function sl(k,label){var s=MSPEC.filter(function(q){return q.k===k})[0];if(!s)return;if(label){s=Object.assign({},s,{l:label})}sliderRow(g,s,P,id)}
+ function sel(label,k,opts,numeric){var r=selectRow(label,opts,String(P[k]),function(v){setParam(id,k,numeric?+v:v);preview()});g.appendChild(r.w)}
+ head('Oscillator 1');sl('s','Sub (one octave down)');sl('nz','Noise');
+ head('Oscillator 2','Layer a second wave on top. Set its pitch to +12 for an octave up or +7 for a fifth.');
+ sel('Wave','w2',[['off','Off']].concat(WAVES.map(function(k){return[k,WLAB[k]]})));sl('m2','Level');sl('s2','Pitch');sl('d2','Detune');
+ head('Unison (fat and wide)','Stack several copies of the wave. 0 keeps the classic two-voice thickness.');
+ sl('uv','Voices');sl('det','Spread');sl('sp','Stereo width');
+ head('Filter');
+ sel('Type','ft',[['0','Low-pass'],['1','High-pass'],['2','Band-pass']],true);sl('c');sl('q');sl('e','Filter sweep');sl('fd','Sweep time (0 = automatic)');sl('fk','Follows the note pitch');
+ head('Volume envelope','Decay above 0 switches to a full attack, decay, sustain and release shape.');
+ sl('a');sl('ad','Decay (0 = classic)');sl('su','Sustain');sl('rl','Release (0 = automatic)');sl('l');
+ head('Movement (LFO)');
+ sel('Controls','lt',[['0','Vibrato (pitch)'],['1','Filter wobble'],['2','Tremolo (volume)']],true);sl('lr');sl('ld');
+ head('Output');sl('dr');sl('o');sl('g');
+ var rb=document.createElement('button');rb.className='sm';rb.textContent='🎲 Surprise me';rb.title='Random but musical settings. Press again for another one.';rb.style.marginTop='10px';
+ rb.onclick=function(){synthRandom(t)};g.appendChild(rb);
+}
+function synthRandom(t){
+ var P=t.patch,R=Math.random,pick=function(a){return a[Math.floor(R()*a.length)]},rg=function(lo,hi){return lo+R()*(hi-lo)},lg=function(lo,hi){return lo*Math.pow(hi/lo,R())};
+ P.w=pick(WAVES);P.w2=R()<.65?pick(WAVES):'off';P.m2=rg(.2,.8);P.s2=pick([-12,0,0,7,12,12,19,24]);P.d2=rg(0,14);
+ P.uv=R()<.6?Math.round(rg(2,6)):0;P.det=Math.round(rg(3,26));P.sp=rg(.3,1);P.s=R()<.4?rg(.1,.6):0;P.nz=R()<.15?rg(.02,.12):0;
+ P.ft=R()<.85?0:pick([1,2]);P.c=Math.round(lg(500,9000));P.q=+rg(.5,6).toFixed(1);P.e=R()<.7?+rg(.2,3).toFixed(1):0;P.fd=+rg(.08,1).toFixed(2);P.fk=R()<.5?+rg(.2,.9).toFixed(2):0;
+ P.a=+lg(.003,.5).toFixed(3);P.ad=R()<.75?+rg(.1,1.2).toFixed(2):0;P.su=+rg(.05,.95).toFixed(2);P.rl=+rg(.1,1.4).toFixed(2);P.l=+rg(.4,2).toFixed(2);
+ P.ld=R()<.35?+rg(.1,.7).toFixed(2):0;P.lt=pick([0,1,2]);P.lr=+rg(.3,8).toFixed(1);P.dr=R()<.3?+rg(.05,.4).toFixed(2):0;
+ P.pn='Custom';editAt[t.id]=Date.now();saveTrack(t.id);buildSound();preview();
+}
+
+/* ---------- new presets built on the richer engine ---------- */
+(function(){
+ var A=function(n,o){return[n,o]};
+ PRESETS.keys.push(
+  A('Rhodes',{w:'sine',w2:'triangle',m2:.35,s2:12,d2:4,uv:2,det:5,sp:.4,s:0,a:.004,ad:.9,su:.25,rl:.5,l:1.6,c:2600,q:.7,e:1.2,fd:.35,fk:.5,lr:4.5,ld:.25,lt:2,dr:.12,o:0,g:.3}),
+  A('Wurly Bite',{w:'square',w2:'sine',m2:.5,s2:12,d2:3,uv:0,det:0,s:0,a:.003,ad:.5,su:.2,rl:.25,l:1,c:1800,q:2.5,e:1.8,fd:.2,fk:.6,dr:.35,o:0,g:.18}),
+  A('Warm Keys',{w:'triangle',w2:'sawtooth',m2:.25,s2:0,d2:8,uv:3,det:9,sp:.6,s:0,a:.01,ad:1.2,su:.5,rl:.7,l:2,c:2200,q:.6,e:.8,fd:.5,fk:.4,o:0,g:.24}));
+ PRESETS.synth.push(
+  A('Super Saw',{w:'sawtooth',w2:'off',uv:7,det:22,sp:.9,s:0,a:.008,ad:.6,su:.7,rl:.35,l:1,c:5200,q:1,e:1.2,fd:.4,fk:.4,dr:.1,o:0,g:.11}),
+  A('Vibrato Lead',{w:'sawtooth',w2:'square',m2:.4,s2:-12,d2:5,uv:3,det:12,sp:.7,s:0,lr:5.5,ld:.18,lt:0,a:.02,ad:.4,su:.8,rl:.3,l:1,c:4200,q:1.4,e:1.5,fd:.3,fk:.6,o:0,g:.14}),
+  A('Acid Square',{w:'square',w2:'off',uv:1,det:0,s:0,a:.003,ad:.18,su:.35,rl:.12,l:.6,c:700,q:9,e:3.4,fd:.18,fk:.3,dr:.3,o:0,g:.16}));
+ PRESETS.bass.push(
+  A('Fat Sub',{w:'sawtooth',w2:'sine',m2:.8,s2:-12,uv:2,det:6,sp:.2,s:0,a:.005,ad:.3,su:.6,rl:.15,l:.9,c:520,q:1.2,e:1.6,fd:.15,fk:0,dr:.25,o:0,g:.3}),
+  A('Wobble Bass',{w:'sawtooth',w2:'square',m2:.4,s2:-12,d2:4,uv:3,det:12,sp:.2,s:0,lr:3,ld:.8,lt:1,a:.005,ad:.4,su:.7,rl:.15,l:1,c:900,q:6,e:.6,fd:.2,dr:.35,o:0,g:.22}),
+  A('Pluck Bass',{w:'square',w2:'off',uv:1,det:0,s:.4,a:.002,ad:.25,su:.1,rl:.12,l:.5,c:600,q:3,e:3,fd:.14,fk:.4,dr:.2,o:0,g:.26}));
+ PRESETS.pluck.push(
+  A('Bright Pluck',{w:'sawtooth',w2:'triangle',m2:.5,s2:12,d2:3,uv:2,det:4,sp:.4,s:0,a:.002,ad:.4,su:0,rl:.3,l:.5,c:3800,q:1,e:3,fd:.25,fk:.7,o:0,g:.22}),
+  A('Marimba',{w:'sine',w2:'sine',m2:.25,s2:24,d2:0,uv:1,det:0,s:0,a:.002,ad:.5,su:0,rl:.2,l:.6,c:6000,q:.4,e:0,fk:.3,o:0,g:.34}),
+  A('Harp',{w:'triangle',w2:'sine',m2:.4,s2:12,d2:2,uv:2,det:3,sp:.5,s:0,a:.002,ad:1.2,su:0,rl:.8,l:1.5,c:5000,q:.5,e:1,fd:.6,fk:.6,o:0,g:.3}));
+ PRESETS.pad.push(
+  A('Lush Pad',{w:'sawtooth',w2:'triangle',m2:.5,s2:12,d2:7,uv:5,det:16,sp:1,s:0,a:.9,ad:1.5,su:.8,rl:1.8,l:3,c:2200,q:.9,e:.6,fd:1.2,fk:.4,lr:.3,ld:.3,lt:1,o:0,g:.13}),
+  A('Glass Choir',{w:'triangle',w2:'sine',m2:.6,s2:19,d2:6,uv:4,det:10,sp:.8,s:0,a:.5,ad:1,su:.7,rl:2,l:3,c:4800,q:.8,e:.3,fd:1,fk:.5,lr:5,ld:.1,lt:0,o:0,g:.16}),
+  A('Dark Drone',{w:'sawtooth',w2:'square',m2:.35,s2:-12,d2:5,uv:3,det:24,sp:.9,s:0,a:1.2,ad:2,su:.85,rl:2.5,l:3,c:900,q:2,e:.4,fd:1.5,lr:.12,ld:.5,lt:1,o:-1,g:.14}));
+ PRESETS.organ.push(
+  A('Drawbars',{w:'sine',w2:'sine',m2:.6,s2:12,d2:0,uv:1,det:0,s:.5,a:.005,ad:.05,su:1,rl:.06,l:2,c:9000,q:.4,e:0,lr:6,ld:.12,lt:2,dr:.2,o:0,g:.22}),
+  A('Rock Organ',{w:'square',w2:'sawtooth',m2:.3,s2:12,d2:3,uv:1,det:0,s:.3,a:.004,ad:.05,su:1,rl:.08,l:2,c:5500,q:.8,e:0,lr:7,ld:.15,lt:2,dr:.5,o:0,g:.14}));
+ PRESETS.lead.push(
+  A('Screamer',{w:'sawtooth',w2:'square',m2:.35,s2:0,d2:12,uv:3,det:14,sp:.5,s:0,a:.01,ad:.3,su:.75,rl:.3,l:1,c:3800,q:2.2,e:1.6,fd:.25,fk:.8,lr:5.5,ld:.2,lt:0,dr:.55,o:0,g:.13}),
+  A('Soft Sine Lead',{w:'sine',w2:'triangle',m2:.3,s2:12,d2:5,uv:2,det:5,sp:.3,s:0,a:.02,ad:.2,su:.9,rl:.3,l:1,c:7000,q:.5,e:.4,fd:.2,fk:.7,lr:5,ld:.15,lt:0,o:0,g:.3}),
+  A('Zap Lead',{w:'square',w2:'sawtooth',m2:.5,s2:7,d2:8,uv:2,det:8,sp:.4,s:0,a:.003,ad:.12,su:.5,rl:.15,l:.8,c:3000,q:6,e:3,fd:.15,fk:.7,dr:.3,o:0,g:.14}));
+})();
 /* ---------- wavetable synth: engine ---------- */
 var WTN=['Basic shapes','Harmonic sweep','Vowels','Bells','Digital grit','Hollow'],WF=8,WH=64,wtFr={},wtPW={},wtNb=null;
 function wtFrame(tb,k){
@@ -2284,7 +2398,7 @@ function buildSound(){
   var wn=document.createElement('div');wn.className='mute';wn.style.fontSize='12px';wn.textContent='Wavetable, filter, envelope, LFO, effects and a piano are in the synth window. EQ for this track is below.';g.appendChild(wn);
  }else{
   var wr=selectRow('Wave',WAVES.map(function(k){return[k,WLAB[k]]}),P.w,function(v){setParam(t.id,'w',v);preview()});g.appendChild(wr.w);
-  MSPEC.forEach(function(s){sliderRow(g,s,P,t.id)});
+  synthPanel(g,t,P);
  }
 
  if(dr){
